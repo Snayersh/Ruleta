@@ -50,10 +50,6 @@ const els = {
   demoBanner: document.getElementById('demo-banner'),
   demoResetBtn: document.getElementById('demo-reset-btn'),
 
-  soundToggle: document.getElementById('sound-toggle'),
-  iconSoundOn: document.getElementById('icon-sound-on'),
-  iconSoundOff: document.getElementById('icon-sound-off'),
-
   wheelCanvas: document.getElementById('wheel-canvas'),
   wheelPointer: document.getElementById('wheel-pointer'),
   wheelStatus: document.getElementById('wheel-status'),
@@ -442,15 +438,6 @@ els.toggleRevealBtn.addEventListener('click', () => {
 
 els.retryBtn.addEventListener('click', () => {
   initApp();
-});
-
-els.soundToggle.addEventListener('click', () => {
-  const nextEnabled = !sound.enabled;
-  sound.setEnabled(nextEnabled);
-  els.soundToggle.setAttribute('aria-pressed', String(nextEnabled));
-  els.soundToggle.title = nextEnabled ? 'Sonido activado' : 'Sonido silenciado';
-  els.iconSoundOn.hidden = !nextEnabled;
-  els.iconSoundOff.hidden = nextEnabled;
 });
 
 els.demoResetBtn.addEventListener('click', () => {
