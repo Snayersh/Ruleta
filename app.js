@@ -160,10 +160,21 @@ function updateWheelStatus(customTitle = null, customSub = null) {
       : '';
 }
 
+function hasPlayerAlreadySpun(playerName) {
+  const norm = normalizeName(playerName);
+  return state.personas.some(
+    (p) => p.sorteado_por && normalizeName(p.sorteado_por) === norm
+  );
+}
+
 function renderParticipantChips() {
   els.nameChips.innerHTML = '';
 
-  state.personas.forEach((persona) => {
+  const pendingParticipants = state.personas.filter(
+    (persona) => !hasPlayerAlreadySpun(persona.nombre)
+  );
+
+  pendingParticipants.forEach((persona) => {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'name-chip';
@@ -210,10 +221,7 @@ function syncSelectedPlayerFromInput() {
   }
 
   // Verificar si esa persona ya realizó su giro en la base de datos
-  const alreadySpun = state.personas.some(
-    (p) => p.sorteado_por && normalizeName(p.sorteado_por) === norm
-  );
-  if (alreadySpun) {
+  if (hasPlayerAlreadySpun(match.nombre)) {
     setFeedback(`${match.nombre} ya realizó su giro en este sorteo.`);
     els.spinBtn.disabled = true;
     return;
@@ -357,6 +365,7 @@ async function executeSpin() {
     try {
       state.personas = await fetchPersonas();
       wheel.setSliceCount(getAvailableCount(state.personas));
+      renderParticipantChips();
     } catch {
       // mantener estado actual si falla el refresco
     }
