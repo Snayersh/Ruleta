@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Ruleta secreta para sorteo de nombres con exclusión automática, nombres ocultos hasta el resultado y un solo giro por dispositivo." />
+  <title>Ruleta Secreta — Sorteo de Nombres</title>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <canvas id="confetti-canvas" class="confetti-canvas" aria-hidden="true"></canvas>
+
+  <!-- Aviso visible únicamente mientras no se haya pegado la anonKey de Supabase -->
+  <aside id="demo-banner" class="demo-banner" hidden>
+    <div class="demo-banner__inner">
+      <p class="demo-banner__text">
+        <strong>Modo Demo local:</strong> agrega tu clave pública <code>anonKey</code> en
+        <code>config.js</code> y ejecuta <code>supabase_setup.sql</code> para conectar con Supabase.
+      </p>
+      <button type="button" id="demo-reset-btn" class="btn btn--ghost btn--sm">
+        Reiniciar demo
+      </button>
+    </div>
+  </aside>
+
+  <div class="page-shell">
+    <header class="site-header">
+      <div class="site-header__brand">
+        <h1 class="site-title">Ruleta Secreta</h1>
+      </div>
+
+      <button
+        type="button"
+        id="sound-toggle"
+        class="icon-btn"
+        aria-label="Activar o silenciar sonido"
+        aria-pressed="true"
+        title="Sonido activado"
+      >
+        <svg id="icon-sound-on" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+        </svg>
+        <svg id="icon-sound-off" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <line x1="23" y1="9" x2="17" y2="15"></line>
+          <line x1="17" y1="9" x2="23" y2="15"></line>
+        </svg>
+      </button>
+    </header>
+
+    <main class="main-stage">
+      <!-- Columna de la ruleta -->
+      <section class="wheel-section" aria-label="Ruleta misteriosa">
+        <div class="wheel-frame">
+          <div id="wheel-pointer" class="wheel-pointer" aria-hidden="true">
+            <svg width="42" height="48" viewBox="0 0 42 48" fill="none">
+              <path d="M21 46L5 14C3.5 11 5.6 7 9 7H33C36.4 7 38.5 11 37 14L21 46Z" fill="#C83E2B" stroke="#1C1917" stroke-width="2.2" stroke-linejoin="round"/>
+              <circle cx="21" cy="15" r="5" fill="#FAF6F0" stroke="#C8922A" stroke-width="2.2"/>
+            </svg>
+          </div>
+          <canvas
+            id="wheel-canvas"
+            class="wheel-canvas"
+            width="420"
+            height="420"
+            aria-label="Ruleta con nombres ocultos"
+          ></canvas>
+        </div>
+
+        <div class="wheel-meta" aria-live="polite">
+          <p id="wheel-status" class="wheel-status">Cargando participantes...</p>
+          <p id="wheel-substatus" class="wheel-substatus"></p>
+        </div>
+      </section>
+
+      <!-- Columna de control -->
+      <section class="control-section" aria-label="Panel del participante">
+        <!-- Estado de carga -->
+        <div id="panel-loading" class="panel-card panel-card--centered">
+          <div class="spinner" aria-hidden="true"></div>
+          <p class="panel-loading__text">Conectando con la lista del sorteo...</p>
+        </div>
+
+        <!-- Estado de error de conexión -->
+        <div id="panel-error" class="panel-card" hidden>
+          <h2 class="panel-heading">No pudimos cargar el sorteo</h2>
+          <p id="error-message" class="panel-copy"></p>
+          <button type="button" id="retry-btn" class="btn btn--primary btn--full">
+            Reintentar conexión
+          </button>
+        </div>
+
+        <!-- Estado listo para ingresar nombre y girar -->
+        <div id="panel-spin" class="panel-card" hidden>
+          <h2 class="panel-heading">Antes de girar</h2>
+          <p class="panel-copy">
+            Escribe o selecciona tu nombre para excluirte automáticamente de la ruleta.
+          </p>
+
+          <form id="spin-form" class="spin-form" novalidate>
+            <div class="field">
+              <label for="player-name-input" class="field__label">¿Quién eres?</label>
+              <input
+                type="text"
+                id="player-name-input"
+                class="field__input"
+                placeholder="Ej. Flor"
+                autocomplete="off"
+                autocapitalize="words"
+                spellcheck="false"
+                maxlength="40"
+              />
+            </div>
+
+            <div class="chips-block">
+              <span class="chips-block__label">O elige tu nombre:</span>
+              <div id="name-chips" class="name-chips" role="group" aria-label="Participantes"></div>
+            </div>
+
+            <p id="form-feedback" class="form-feedback" role="alert" aria-live="polite"></p>
+
+            <button type="submit" id="spin-btn" class="btn btn--primary btn--full" disabled>
+              Girar la ruleta
+            </button>
+          </form>
+        </div>
+
+        <!-- Estado bloqueado (ya giró en este dispositivo) -->
+        <div id="panel-locked" class="panel-card panel-card--locked" hidden>
+          <span class="status-tag">Giro completado en este dispositivo</span>
+          <h2 class="panel-heading">
+            Hola, <span id="locked-player-name"></span>
+          </h2>
+          <p class="panel-copy">
+            Tu turno ya quedó guardado. La persona que te tocó es:
+          </p>
+
+          <div class="secret-box">
+            <p id="saved-result-name" class="secret-box__name" aria-live="polite">••••••••</p>
+            <button type="button" id="toggle-reveal-btn" class="btn btn--secondary btn--sm">
+              Mostrar nombre
+            </button>
+          </div>
+
+          <p id="saved-result-time" class="locked-meta"></p>
+        </div>
+
+        <!-- Estado cuando todos los nombres ya salieron y este dispositivo no giró -->
+        <div id="panel-finished" class="panel-card" hidden>
+          <span class="status-tag">Sorteo finalizado</span>
+          <h2 class="panel-heading">Ya salieron todos los nombres</h2>
+          <p class="panel-copy">
+            No quedan participantes disponibles en la ruleta. Todos los turnos de este sorteo ya fueron completados.
+          </p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modal de confirmación antes de girar -->
+  <div id="confirm-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="confirm-title" hidden>
+    <div class="modal-dialog">
+      <h2 id="confirm-title" class="modal-title">
+        ¿Confirmas que eres <span id="confirm-player-name"></span>?
+      </h2>
+      <div class="modal-actions">
+        <button type="button" id="confirm-cancel-btn" class="btn btn--secondary">
+          Cambiar nombre
+        </button>
+        <button type="button" id="confirm-go-btn" class="btn btn--primary">
+          Sí, girar ahora
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal de revelación del resultado -->
+  <div id="result-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="result-title" hidden>
+    <div class="modal-dialog modal-dialog--celebration">
+      <p class="modal-eyebrow">Resultado secreto</p>
+      <h2 id="result-title" class="modal-title">
+        ¡Listo, <span id="result-player-name"></span>!
+      </h2>
+      <p class="modal-copy">La persona que te tocó es:</p>
+      <div class="result-banner">
+        <span id="result-winner-name" class="result-banner__name"></span>
+      </div>
+      <div class="modal-actions modal-actions--single">
+        <button type="button" id="result-close-btn" class="btn btn--primary btn--full">
+          Entendido
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
